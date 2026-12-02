@@ -38,175 +38,202 @@ class DatabaseSeeder extends Seeder
         // [DATA DUMMY - PROVINSI]
         // Ganti dengan data Provinsi resmi (kode BPS 2 digit string, nama string, koordinat pusat float lat/lng).
         // 1. SEED PROVINCES
-        $jabar = Province::create([
-            'code' => '32',
-            'name' => 'Jawa Barat',
-            'latitude' => -6.917464,
-            'longitude' => 107.619123,
-        ]);
+        $jabar = Province::firstOrCreate(
+            ['code' => '32'],
+            [
+                'name' => 'Jawa Barat',
+                'latitude' => -6.917464,
+                'longitude' => 107.619123,
+            ]
+        );
 
-        $dki = Province::create([
-            'code' => '31',
-            'name' => 'DKI Jakarta',
-            'latitude' => -6.208763,
-            'longitude' => 106.845599,
-        ]);
+        $dki = Province::firstOrCreate(
+            ['code' => '31'],
+            [
+                'name' => 'DKI Jakarta',
+                'latitude' => -6.208763,
+                'longitude' => 106.845599,
+            ]
+        );
 
         // [DATA DUMMY - KOTA/KABUPATEN]
         // Ganti dengan data Kota/Kabupaten resmi (province_id int, code BPS 4 digit string, name string, type 'Kota'|'Kabupaten', float lat/lng).
         // 2. SEED CITIES
-        $bogor = City::create([
-            'province_id' => $jabar->id,
-            'code' => '3271',
-            'name' => 'Kota Bogor',
-            'type' => 'Kota',
-            'latitude' => -6.597147,
-            'longitude' => 106.806039,
-        ]);
+        $bogor = City::firstOrCreate(
+            ['code' => '3271'],
+            [
+                'province_id' => $jabar->id,
+                'name' => 'Kota Bogor',
+                'type' => 'Kota',
+                'latitude' => -6.597147,
+                'longitude' => 106.806039,
+            ]
+        );
 
-        $bandung = City::create([
-            'province_id' => $jabar->id,
-            'code' => '3273',
-            'name' => 'Kota Bandung',
-            'type' => 'Kota',
-            'latitude' => -6.917464,
-            'longitude' => 107.619123,
-        ]);
+        $bandung = City::firstOrCreate(
+            ['code' => '3273'],
+            [
+                'province_id' => $jabar->id,
+                'name' => 'Kota Bandung',
+                'type' => 'Kota',
+                'latitude' => -6.917464,
+                'longitude' => 107.619123,
+            ]
+        );
 
-        $jaksel = City::create([
-            'province_id' => $dki->id,
-            'code' => '3174',
-            'name' => 'Kota Administrasi Jakarta Selatan',
-            'type' => 'Kota',
-            'latitude' => -6.261493,
-            'longitude' => 106.810600,
-        ]);
+        $jaksel = City::firstOrCreate(
+            ['code' => '3174'],
+            [
+                'province_id' => $dki->id,
+                'name' => 'Kota Administrasi Jakarta Selatan',
+                'type' => 'Kota',
+                'latitude' => -6.261493,
+                'longitude' => 106.810600,
+            ]
+        );
 
         // [DATA DUMMY - KECAMATAN & KELURAHAN & RT/RW]
         // Ganti dengan data Kecamatan (city_id int, code string, name string), Kelurahan (district_id int, code string, name string),
         // dan RT/RW (village_id int, rt_number string 2 digit, rw_number string 2 digit, name string, address string, float lat/lng).
         // 3. SEED DISTRICTS
-        $bogorTengah = District::create([
-            'city_id' => $bogor->id,
-            'code' => '327101',
-            'name' => 'Bogor Tengah',
-        ]);
+        $bogorTengah = District::firstOrCreate(
+            ['city_id' => $bogor->id, 'code' => '327101'],
+            ['name' => 'Bogor Tengah']
+        );
 
-        $coblong = District::create([
-            'city_id' => $bandung->id,
-            'code' => '327311',
-            'name' => 'Coblong',
-        ]);
+        $coblong = District::firstOrCreate(
+            ['city_id' => $bandung->id, 'code' => '327311'],
+            ['name' => 'Coblong']
+        );
 
         // 4. SEED VILLAGES
-        $babakan = Village::create([
-            'district_id' => $bogorTengah->id,
-            'code' => '3271011001',
-            'name' => 'Babakan',
-        ]);
+        $babakan = Village::firstOrCreate(
+            ['district_id' => $bogorTengah->id, 'code' => '3271011001'],
+            ['name' => 'Babakan']
+        );
 
-        $paledang = Village::create([
-            'district_id' => $bogorTengah->id,
-            'code' => '3271011002',
-            'name' => 'Paledang',
-        ]);
+        $paledang = Village::firstOrCreate(
+            ['district_id' => $bogorTengah->id, 'code' => '3271011002'],
+            ['name' => 'Paledang']
+        );
 
-        $dago = Village::create([
-            'district_id' => $coblong->id,
-            'code' => '3273111002',
-            'name' => 'Dago',
-        ]);
+        $dago = Village::firstOrCreate(
+            ['district_id' => $coblong->id, 'code' => '3273111002'],
+            ['name' => 'Dago']
+        );
 
         // 5. SEED NEIGHBORHOODS (RT/RW)
-        $rt03rw05 = Neighborhood::create([
-            'village_id' => $babakan->id,
-            'rt_number' => '03',
-            'rw_number' => '05',
-            'name' => 'Kompleks Hijau Lestari',
-            'address' => 'Jl. Lodaya No. 12, RT 03 / RW 05, Babakan, Bogor Tengah',
-            'latitude' => -6.589120,
-            'longitude' => 106.804510,
-        ]);
+        $rt03rw05 = Neighborhood::firstOrCreate(
+            [
+                'village_id' => $babakan->id,
+                'rt_number' => '03',
+                'rw_number' => '05',
+            ],
+            [
+                'name' => 'Kompleks Hijau Lestari',
+                'address' => 'Jl. Lodaya No. 12, RT 03 / RW 05, Babakan, Bogor Tengah',
+                'latitude' => -6.589120,
+                'longitude' => 106.804510,
+            ]
+        );
 
-        $rt01rw02 = Neighborhood::create([
-            'village_id' => $paledang->id,
-            'rt_number' => '01',
-            'rw_number' => '02',
-            'name' => 'Komunitas Asri Paledang',
-            'address' => 'Jl. Paledang No. 45, RT 01 / RW 02, Bogor Tengah',
-            'latitude' => -6.598200,
-            'longitude' => 106.795100,
-        ]);
+        $rt01rw02 = Neighborhood::firstOrCreate(
+            [
+                'village_id' => $paledang->id,
+                'rt_number' => '01',
+                'rw_number' => '02',
+            ],
+            [
+                'name' => 'Komunitas Asri Paledang',
+                'address' => 'Jl. Paledang No. 45, RT 01 / RW 02, Bogor Tengah',
+                'latitude' => -6.598200,
+                'longitude' => 106.795100,
+            ]
+        );
 
-        $rt04rw07 = Neighborhood::create([
-            'village_id' => $dago->id,
-            'rt_number' => '04',
-            'rw_number' => '07',
-            'name' => 'Dago Sejahtera Asri',
-            'address' => 'Jl. Ir. H. Juanda No. 102, RT 04 / RW 07, Dago, Coblong',
-            'latitude' => -6.885600,
-            'longitude' => 107.614200,
-        ]);
+        $rt04rw07 = Neighborhood::firstOrCreate(
+            [
+                'village_id' => $dago->id,
+                'rt_number' => '04',
+                'rw_number' => '07',
+            ],
+            [
+                'name' => 'Dago Sejahtera Asri',
+                'address' => 'Jl. Ir. H. Juanda No. 102, RT 04 / RW 07, Dago, Coblong',
+                'latitude' => -6.885600,
+                'longitude' => 107.614200,
+            ]
+        );
 
         // [DATA DUMMY - AKUN ADMINISTRATOR]
         // Ganti dengan data akun administrator asli (name string, email string unik, password hashed string, phone_number string, role UserRole enum, city_id/neighborhood_id int|null, status 'active').
         // 6. SEED USERS FOR ALL 4 ROLES
-        $masterAdmin = User::create([
-            'name' => 'Budi Santoso (Master Admin)',
-            'email' => 'master@zerowaste.id',
-            'password' => Hash::make('password'),
-            'phone_number' => '081299990001',
-            'role' => UserRole::MASTER_ADMIN,
-            'status' => 'active',
-        ]);
+        $masterAdmin = User::firstOrCreate(
+            ['email' => 'master@zerowaste.id'],
+            [
+                'name' => 'Budi Santoso (Master Admin)',
+                'password' => Hash::make('password'),
+                'phone_number' => '081299990001',
+                'role' => UserRole::MASTER_ADMIN,
+                'status' => 'active',
+            ]
+        );
 
-        $adminBogor = User::create([
-            'name' => 'Rahmat Hidayat (Admin Kota Bogor)',
-            'email' => 'admin.bogor@zerowaste.id',
-            'password' => Hash::make('a'),
-            'phone_number' => '081299990002',
-            'role' => UserRole::ADMIN_KOTA,
-            'city_id' => $bogor->id,
-            'status' => 'active',
-        ]);
+        $adminBogor = User::firstOrCreate(
+            ['email' => 'admin.bogor@zerowaste.id'],
+            [
+                'name' => 'Rahmat Hidayat (Admin Kota Bogor)',
+                'password' => Hash::make('a'),
+                'phone_number' => '081299990002',
+                'role' => UserRole::ADMIN_KOTA,
+                'city_id' => $bogor->id,
+                'status' => 'active',
+            ]
+        );
 
-        $adminBandung = User::create([
-            'name' => 'Cecep Ridwan (Admin Kota Bandung)',
-            'email' => 'admin.bandung@zerowaste.id',
-            'password' => Hash::make('password'),
-            'phone_number' => '081299990003',
-            'role' => UserRole::ADMIN_KOTA,
-            'city_id' => $bandung->id,
-            'status' => 'active',
-        ]);
+        $adminBandung = User::firstOrCreate(
+            ['email' => 'admin.bandung@zerowaste.id'],
+            [
+                'name' => 'Cecep Ridwan (Admin Kota Bandung)',
+                'password' => Hash::make('password'),
+                'phone_number' => '081299990003',
+                'role' => UserRole::ADMIN_KOTA,
+                'city_id' => $bandung->id,
+                'status' => 'active',
+            ]
+        );
 
-        $adminRtRw = User::create([
-            'name' => 'Agus Wijaya (Ketua RT 03 Babakan)',
-            'email' => 'admin.rtrw@zerowaste.id',
-            'password' => Hash::make('password'),
-            'phone_number' => '081299990004',
-            'role' => UserRole::ADMIN_RTRW,
-            'city_id' => $bogor->id,
-            'neighborhood_id' => $rt03rw05->id,
-            'status' => 'active',
-        ]);
+        $adminRtRw = User::firstOrCreate(
+            ['email' => 'admin.rtrw@zerowaste.id'],
+            [
+                'name' => 'Agus Wijaya (Ketua RT 03 Babakan)',
+                'password' => Hash::make('password'),
+                'phone_number' => '081299990004',
+                'role' => UserRole::ADMIN_RTRW,
+                'city_id' => $bogor->id,
+                'neighborhood_id' => $rt03rw05->id,
+                'status' => 'active',
+            ]
+        );
 
-        $adminLapangan = User::create([
-            'name' => 'Dedi Kurniawan (Petugas Lapangan RT 03)',
-            'email' => 'petugas@zerowaste.id',
-            'password' => Hash::make('password'),
-            'phone_number' => '081299990005',
-            'role' => UserRole::ADMIN_LAPANGAN,
-            'city_id' => $bogor->id,
-            'neighborhood_id' => $rt03rw05->id,
-            'status' => 'active',
-        ]);
+        $adminLapangan = User::firstOrCreate(
+            ['email' => 'petugas@zerowaste.id'],
+            [
+                'name' => 'Dedi Kurniawan (Petugas Lapangan RT 03)',
+                'password' => Hash::make('password'),
+                'phone_number' => '081299990005',
+                'role' => UserRole::ADMIN_LAPANGAN,
+                'city_id' => $bogor->id,
+                'neighborhood_id' => $rt03rw05->id,
+                'status' => 'active',
+            ]
+        );
 
         // [DATA DUMMY - PERANGKAT KOMPOSTER & KONFIGURASI]
         // Ganti dengan data perangkat fisik asli: device_code (string unik sebagai Nama Alat), serial_number (string unik),
         // api_key (string 32-64 char untuk autentikasi ESP32), city_id/neighborhood_id (int|null), serta batas suhu (float °C) dan timer default (int menit).
         // 7. SEED DEVICES & CONFIGURATIONS
-        $device1 = Device::create([
+        $device1 = $this->seedDeviceWithConfig([
             'serial_number' => 'SN-2026-BGR-001',
             'device_code' => 'SGC-BGR-001',
             'model_name' => 'Smart Green Composter v1 Pro',
@@ -221,19 +248,9 @@ class DatabaseSeeder extends Seeder
             'installed_at' => now()->subMonths(3),
             'is_publicly_visible' => true,
             'notes' => 'Unit percontohan RT 03 Babakan Bogor.',
-        ]);
+        ], $masterAdmin->id);
 
-        DeviceConfiguration::create([
-            'device_id' => $device1->id,
-            'min_temp_limit' => 20.00,
-            'max_temp_limit' => 65.00,
-            'critical_temp_cutoff' => 70.00,
-            'default_timer_minutes' => 240,
-            'auto_shutdown_enabled' => true,
-            'updated_by' => $masterAdmin->id,
-        ]);
-
-        $device2 = Device::create([
+        $device2 = $this->seedDeviceWithConfig([
             'serial_number' => 'SN-2026-BGR-002',
             'device_code' => 'SGC-BGR-002',
             'model_name' => 'Smart Green Composter v1 Pro',
@@ -248,19 +265,9 @@ class DatabaseSeeder extends Seeder
             'installed_at' => now()->subMonths(2),
             'is_publicly_visible' => true,
             'notes' => 'Unit aktif komposting Paledang.',
-        ]);
+        ], $adminBogor->id);
 
-        DeviceConfiguration::create([
-            'device_id' => $device2->id,
-            'min_temp_limit' => 20.00,
-            'max_temp_limit' => 65.00,
-            'critical_temp_cutoff' => 70.00,
-            'default_timer_minutes' => 240,
-            'auto_shutdown_enabled' => true,
-            'updated_by' => $adminBogor->id,
-        ]);
-
-        $device3 = Device::create([
+        $device3 = $this->seedDeviceWithConfig([
             'serial_number' => 'SN-2026-BDG-001',
             'device_code' => 'SGC-BDG-001',
             'model_name' => 'Smart Green Composter v1 Pro',
@@ -275,141 +282,139 @@ class DatabaseSeeder extends Seeder
             'installed_at' => now()->subMonths(1),
             'is_publicly_visible' => true,
             'notes' => 'Unit Dago Coblong Bandung.',
-        ]);
-
-        DeviceConfiguration::create([
-            'device_id' => $device3->id,
-            'min_temp_limit' => 20.00,
-            'max_temp_limit' => 65.00,
-            'critical_temp_cutoff' => 70.00,
-            'default_timer_minutes' => 240,
-            'auto_shutdown_enabled' => true,
-            'updated_by' => $adminBandung->id,
-        ]);
+        ], $adminBandung->id);
 
         // [DATA DUMMY - RIWAYAT SIKLUS PENGOLAHAN]
         // Ganti dengan data log operasi riil dari mesin (initial_weight & final_weight float Kg, durasi int menit, suhu float °C, timestamp datetime).
         // 8. SEED SAMPLE HISTORICAL OPERATION SESSIONS (Pencatatan Reduksi Massa)
-        OperationSession::create([
-            'session_uuid' => (string) Str::uuid(),
-            'device_id' => $device1->id,
-            'operator_id' => $adminLapangan->id,
-            'initial_weight' => 40.00,
-            'final_weight' => 12.00,
-            'weight_reduction_kg' => 28.00,
-            'reduction_percentage' => 70.00,
-            'target_duration_minutes' => 240,
-            'actual_duration_minutes' => 240,
-            'peak_temperature' => 62.50,
-            'avg_temperature' => 54.20,
-            'started_at' => now()->subDays(2)->setTime(8, 0),
-            'ended_at' => now()->subDays(2)->setTime(12, 0),
-            'status' => 'completed_normally',
-        ]);
-
-        OperationSession::create([
-            'session_uuid' => (string) Str::uuid(),
-            'device_id' => $device1->id,
-            'operator_id' => $adminLapangan->id,
-            'initial_weight' => 35.50,
-            'final_weight' => 11.20,
-            'weight_reduction_kg' => 24.30,
-            'reduction_percentage' => 68.45,
-            'target_duration_minutes' => 240,
-            'actual_duration_minutes' => 238,
-            'peak_temperature' => 63.10,
-            'avg_temperature' => 55.40,
-            'started_at' => now()->subDay()->setTime(9, 0),
-            'ended_at' => now()->subDay()->setTime(12, 58),
-            'status' => 'completed_normally',
-        ]);
-
-        // 9. SEED AUDIT LOG
-        \App\Services\Audit\AuditService::record(
-            action: 'INITIAL_SYSTEM_BOOTSTRAP',
-            description: 'Inisialisasi sistem Smart Green Composter dan pembuatan akun awal per-role.',
-            category: 'SYSTEM',
-            entityType: 'System',
-            entityId: 1,
-            userId: $masterAdmin->id
+        OperationSession::firstOrCreate(
+            [
+                'device_id' => $device1->id,
+                'operator_id' => $adminLapangan->id,
+                'initial_weight' => 40.00,
+                'final_weight' => 12.00,
+                'status' => 'completed_normally',
+            ],
+            [
+                'session_uuid' => (string) Str::uuid(),
+                'weight_reduction_kg' => 28.00,
+                'reduction_percentage' => 70.00,
+                'target_duration_minutes' => 240,
+                'actual_duration_minutes' => 240,
+                'peak_temperature' => 62.50,
+                'avg_temperature' => 54.20,
+                'started_at' => now()->subDays(2)->setTime(8, 0),
+                'ended_at' => now()->subDays(2)->setTime(12, 0),
+            ]
         );
 
+        OperationSession::firstOrCreate(
+            [
+                'device_id' => $device1->id,
+                'operator_id' => $adminLapangan->id,
+                'initial_weight' => 35.50,
+                'final_weight' => 11.20,
+                'status' => 'completed_normally',
+            ],
+            [
+                'session_uuid' => (string) Str::uuid(),
+                'weight_reduction_kg' => 24.30,
+                'reduction_percentage' => 68.45,
+                'target_duration_minutes' => 240,
+                'actual_duration_minutes' => 238,
+                'peak_temperature' => 63.10,
+                'avg_temperature' => 55.40,
+                'started_at' => now()->subDay()->setTime(9, 0),
+                'ended_at' => now()->subDay()->setTime(12, 58),
+            ]
+        );
+
+        // 9. SEED AUDIT LOG
+        if (! AuditLog::where('action', 'INITIAL_SYSTEM_BOOTSTRAP')->exists()) {
+            \App\Services\Audit\AuditService::record(
+                action: 'INITIAL_SYSTEM_BOOTSTRAP',
+                description: 'Inisialisasi sistem Smart Green Composter dan pembuatan akun awal per-role.',
+                category: 'SYSTEM',
+                entityType: 'System',
+                entityId: 1,
+                userId: $masterAdmin->id
+            );
+        }
+
         // 10. SEED KNOWLEDGE BASE (Untuk RAG AI Chatbot)
-        $doc1 = KnowledgeDocument::create([
-            'title' => 'Panduan Pengoperasian Smart Green Composter',
-            'category' => 'operasional',
-            'source_type' => 'manual',
-            'content' => 'Smart Green Composter adalah mesin pengolah sampah organik pintar berbasis IoT. Mesin dilengkapi sensor timbangan LoadCell HX711, sensor suhu DHT22, motor pencacah, dan elemen pemanas dekomposisi cepat. Sebelum memulai penggilingan, sampah organik dimasukkan ke ruang tabung, sensor membaca berat awal, dan motor berputar selama durasi yang ditentukan (standar 4 jam). Mesin secara otomatis mematikan pemanas jika suhu melebihi 65 derajat Celsius.',
-            'is_published' => true,
-        ]);
+        $doc1 = KnowledgeDocument::firstOrCreate(
+            ['title' => 'Panduan Pengoperasian Smart Green Composter'],
+            [
+                'category' => 'operasional',
+                'source_type' => 'manual',
+                'content' => 'Smart Green Composter adalah mesin pengolah sampah organik pintar berbasis IoT. Mesin dilengkapi sensor timbangan LoadCell HX711, sensor suhu DHT22, motor pencacah, dan elemen pemanas dekomposisi cepat. Sebelum memulai penggilingan, sampah organik dimasukkan ke ruang tabung, sensor membaca berat awal, dan motor berputar selama durasi yang ditentukan (standar 4 jam). Mesin secara otomatis mematikan pemanas jika suhu melebihi 65 derajat Celsius.',
+                'is_published' => true,
+            ]
+        );
 
-        KnowledgeChunk::create([
-            'document_id' => $doc1->id,
-            'chunk_text' => 'Smart Green Composter mengolah sampah organik dengan memadukan pencacahan motorik dan pemanasan terkontrol untuk mempercepat dekomposisi. Berat awal ditimbang otomatis sebelum proses dimulai.',
-            'chunk_order' => 1,
-        ]);
+        KnowledgeChunk::firstOrCreate(
+            ['document_id' => $doc1->id, 'chunk_order' => 1],
+            ['chunk_text' => 'Smart Green Composter mengolah sampah organik dengan memadukan pencacahan motorik dan pemanasan terkontrol untuk mempercepat dekomposisi. Berat awal ditimbang otomatis sebelum proses dimulai.']
+        );
 
-        KnowledgeChunk::create([
-            'document_id' => $doc1->id,
-            'chunk_text' => 'Sistem keselamatan IoT: Jika suhu melebihi 65C muncul peringatan, dan jika mencapai 70C mesin melakukan emergency cutoff secara otomatis langsung pada firmware ESP32 tanpa tergantung koneksi internet.',
-            'chunk_order' => 2,
-        ]);
+        KnowledgeChunk::firstOrCreate(
+            ['document_id' => $doc1->id, 'chunk_order' => 2],
+            ['chunk_text' => 'Sistem keselamatan IoT: Jika suhu melebihi 65C muncul peringatan, dan jika mencapai 70C mesin melakukan emergency cutoff secara otomatis langsung pada firmware ESP32 tanpa tergantung koneksi internet.']
+        );
 
-        $doc2 = KnowledgeDocument::create([
-            'title' => 'Jenis Sampah Organik yang Boleh dan Dilarang Dimasukkan',
-            'category' => 'edukasi',
-            'source_type' => 'panduan_warga',
-            'content' => 'Sampah yang BOLEH dimasukkan: Sisa sayuran mentah/matang, kulit buah-buahan, ampas kopi dan teh, sisa nasi, daun kering, dan cangkang telur yang dihancurkan. Sampah yang DILARANG: Tulang hewan besar/keras, minyak jelantah dalam jumlah banyak, plastik, kemasan styrofoam, puntung rokok, baterai, logam, kotoran hewan peliharaan, dan cairan kimia.',
-            'is_published' => true,
-        ]);
+        $doc2 = KnowledgeDocument::firstOrCreate(
+            ['title' => 'Jenis Sampah Organik yang Boleh dan Dilarang Dimasukkan'],
+            [
+                'category' => 'edukasi',
+                'source_type' => 'panduan_warga',
+                'content' => 'Sampah yang BOLEH dimasukkan: Sisa sayuran mentah/matang, kulit buah-buahan, ampas kopi dan teh, sisa nasi, daun kering, dan cangkang telur yang dihancurkan. Sampah yang DILARANG: Tulang hewan besar/keras, minyak jelantah dalam jumlah banyak, plastik, kemasan styrofoam, puntung rokok, baterai, logam, kotoran hewan peliharaan, dan cairan kimia.',
+                'is_published' => true,
+            ]
+        );
 
-        KnowledgeChunk::create([
-            'document_id' => $doc2->id,
-            'chunk_text' => 'Sampah organik yang boleh diolah di Smart Green Composter: sisa sayuran, kulit buah, nasi sisa, ampas kopi/teh, daun kering, cangkang telur.',
-            'chunk_order' => 1,
-        ]);
+        KnowledgeChunk::firstOrCreate(
+            ['document_id' => $doc2->id, 'chunk_order' => 1],
+            ['chunk_text' => 'Sampah organik yang boleh diolah di Smart Green Composter: sisa sayuran, kulit buah, nasi sisa, ampas kopi/teh, daun kering, cangkang telur.']
+        );
 
-        KnowledgeChunk::create([
-            'document_id' => $doc2->id,
-            'chunk_text' => 'Sampah yang dilarang keras dimasukkan: tulang sapi/kambing besar keras, plastik, cairan kimia, minyak goreng kental banyak, logam, puntung rokok.',
-            'chunk_order' => 2,
-        ]);
+        KnowledgeChunk::firstOrCreate(
+            ['document_id' => $doc2->id, 'chunk_order' => 2],
+            ['chunk_text' => 'Sampah yang dilarang keras dimasukkan: tulang sapi/kambing besar keras, plastik, cairan kimia, minyak goreng kental banyak, logam, puntung rokok.']
+        );
 
         // 11. SEED INVENTORY STOCKS & TRANSACTIONS
-        $centralStock = DeviceInventory::create([
-            'model_name' => 'Smart Green Composter v1 Pro',
-            'central_stock' => 50,
-            'city_id' => null,
-            'city_stock' => 0,
-        ]);
+        DeviceInventory::firstOrCreate(
+            ['model_name' => 'Smart Green Composter v1 Pro', 'city_id' => null],
+            ['central_stock' => 50, 'city_stock' => 0]
+        );
 
-        $bogorStock = DeviceInventory::create([
-            'model_name' => 'Smart Green Composter v1 Pro',
-            'central_stock' => 0,
-            'city_id' => $bogor->id,
-            'city_stock' => 12,
-        ]);
+        DeviceInventory::firstOrCreate(
+            ['model_name' => 'Smart Green Composter v1 Pro', 'city_id' => $bogor->id],
+            ['central_stock' => 0, 'city_stock' => 12]
+        );
 
-        $bandungStock = DeviceInventory::create([
-            'model_name' => 'Smart Green Composter v1 Pro',
-            'central_stock' => 0,
-            'city_id' => $bandung->id,
-            'city_stock' => 8,
-        ]);
+        DeviceInventory::firstOrCreate(
+            ['model_name' => 'Smart Green Composter v1 Pro', 'city_id' => $bandung->id],
+            ['central_stock' => 0, 'city_stock' => 8]
+        );
 
-        InventoryTransaction::create([
-            'transaction_type' => 'city_allocation',
-            'from_entity' => 'Gudang Pusat',
-            'to_entity' => 'Gudang Kota Bogor',
-            'performed_by' => $masterAdmin->id,
-            'notes' => 'Alokasi stok awal 12 unit untuk wilayah Bogor.',
-        ]);
+        InventoryTransaction::firstOrCreate(
+            [
+                'transaction_type' => 'city_allocation',
+                'from_entity' => 'Gudang Pusat',
+                'to_entity' => 'Gudang Kota Bogor',
+            ],
+            [
+                'performed_by' => $masterAdmin->id,
+                'notes' => 'Alokasi stok awal 12 unit untuk wilayah Bogor.',
+            ]
+        );
 
         // [DATA DUMMY - STOK ALAT PUSAT & KOTA (1 NAMA = 1 ALAT UNIK)]
         // Ganti dengan daftar unit alat fisik yang tersedia di Gudang Pusat (city_id=null, neighborhood_id=null)
         // dan Gudang Kota (city_id terisi, neighborhood_id=null).
         foreach (['SGC-A01', 'SGC-A02', 'SGC-A03', 'SGC-A04', 'SGC-A05', 'SGC-A06'] as $idx => $code) {
-            $centralDev = Device::create([
+            $this->seedDeviceWithConfig([
                 'serial_number' => 'SN-2026-PST-' . str_pad((string) ($idx + 1), 3, '0', STR_PAD_LEFT),
                 'device_code' => $code,
                 'model_name' => $code,
@@ -420,20 +425,11 @@ class DatabaseSeeder extends Seeder
                 'health_status' => DeviceHealthStatus::HEALTHY,
                 'is_publicly_visible' => false,
                 'notes' => 'Stok awal Gudang Pusat',
-            ]);
-            DeviceConfiguration::create([
-                'device_id' => $centralDev->id,
-                'min_temp_limit' => 20.00,
-                'max_temp_limit' => 65.00,
-                'critical_temp_cutoff' => 70.00,
-                'default_timer_minutes' => 240,
-                'auto_shutdown_enabled' => true,
-                'updated_by' => $masterAdmin->id,
-            ]);
+            ], $masterAdmin->id);
         }
 
         foreach (['SGC-BGR-003', 'SGC-BGR-004'] as $idx => $code) {
-            $cityDev = Device::create([
+            $this->seedDeviceWithConfig([
                 'serial_number' => 'SN-2026-BGR-' . str_pad((string) ($idx + 3), 3, '0', STR_PAD_LEFT),
                 'device_code' => $code,
                 'model_name' => $code,
@@ -444,77 +440,78 @@ class DatabaseSeeder extends Seeder
                 'health_status' => DeviceHealthStatus::HEALTHY,
                 'is_publicly_visible' => false,
                 'notes' => 'Stok awal Gudang Kota Bogor',
-            ]);
-            DeviceConfiguration::create([
-                'device_id' => $cityDev->id,
-                'min_temp_limit' => 20.00,
-                'max_temp_limit' => 65.00,
-                'critical_temp_cutoff' => 70.00,
-                'default_timer_minutes' => 240,
-                'auto_shutdown_enabled' => true,
-                'updated_by' => $masterAdmin->id,
-            ]);
+            ], $masterAdmin->id);
         }
 
         // [DATA DUMMY - PENGAJUAN PENDAFTARAN, PERMINTAAN ALAT, JADWAL, & TIKET KERUSAKAN]
         // Hapus atau ganti blok di bawah ini dengan data operasional asli saat produksi.
         // 12. SEED SAMPLE PENDING REGISTRATION REQUEST (Untuk diuji Admin Kota Bogor)
-        RegistrationRequest::create([
-            'name' => 'Drs. H. Anwar Fauzi',
-            'email' => 'anwar.rtrw@zerowaste.id',
-            'password' => Hash::make('password'),
-            'phone_number' => '081399887766',
-            'province_id' => $jabar->id,
-            'city_id' => $bogor->id,
-            'district_id' => $bogorTengah->id,
-            'village_id' => $babakan->id,
-            'rt_number' => '05',
-            'rw_number' => '05',
-            'supporting_info' => 'Pengurus RT 05 Babakan mengajukan permohonan pendaftaran resmi akun komposter lingkungan.',
-            'status' => 'pending',
-        ]);
+        RegistrationRequest::firstOrCreate(
+            ['email' => 'anwar.rtrw@zerowaste.id'],
+            [
+                'name' => 'Drs. H. Anwar Fauzi',
+                'password' => Hash::make('password'),
+                'phone_number' => '081399887766',
+                'province_id' => $jabar->id,
+                'city_id' => $bogor->id,
+                'district_id' => $bogorTengah->id,
+                'village_id' => $babakan->id,
+                'rt_number' => '05',
+                'rw_number' => '05',
+                'supporting_info' => 'Pengurus RT 05 Babakan mengajukan permohonan pendaftaran resmi akun komposter lingkungan.',
+                'status' => 'pending',
+            ]
+        );
 
         // 13. SEED SAMPLE DEVICE REQUEST
-        DeviceRequest::create([
-            'city_id' => $bogor->id,
-            'neighborhood_id' => $rt03rw05->id,
-            'requester_id' => $adminRtRw->id,
-            'requested_count' => 1,
-            'reason' => 'Peningkatan volume sampah organik warga RT 03 yang melebihi kapasitas unit eksisting.',
-            'status' => 'pending',
-        ]);
+        DeviceRequest::firstOrCreate(
+            [
+                'city_id' => $bogor->id,
+                'neighborhood_id' => $rt03rw05->id,
+                'requester_id' => $adminRtRw->id,
+                'reason' => 'Peningkatan volume sampah organik warga RT 03 yang melebihi kapasitas unit eksisting.',
+            ],
+            [
+                'requested_count' => 1,
+                'status' => 'pending',
+            ]
+        );
 
         // 14. SEED SAMPLE SCHEDULES (Petugas Lapangan)
-        Schedule::create([
-            'neighborhood_id' => $rt03rw05->id,
-            'operator_id' => $adminLapangan->id,
-            'created_by' => $adminRtRw->id,
-            'duty_date' => now()->toDateString(),
-            'start_time' => '08:00:00',
-            'end_time' => '12:00:00',
-            'notes' => 'Piket pemilahan & penimbangan awal sampah organik warga.',
-        ]);
+        if (Schedule::where('neighborhood_id', $rt03rw05->id)->where('operator_id', $adminLapangan->id)->doesntExist()) {
+            Schedule::create([
+                'neighborhood_id' => $rt03rw05->id,
+                'operator_id' => $adminLapangan->id,
+                'created_by' => $adminRtRw->id,
+                'duty_date' => now()->toDateString(),
+                'start_time' => '08:00:00',
+                'end_time' => '12:00:00',
+                'notes' => 'Piket pemilahan & penimbangan awal sampah organik warga.',
+            ]);
 
-        Schedule::create([
-            'neighborhood_id' => $rt03rw05->id,
-            'operator_id' => $adminLapangan->id,
-            'created_by' => $adminRtRw->id,
-            'duty_date' => now()->addDay()->toDateString(),
-            'start_time' => '08:00:00',
-            'end_time' => '12:00:00',
-            'notes' => 'Piket pemantauan timer dan hasil pengomposan.',
-        ]);
+            Schedule::create([
+                'neighborhood_id' => $rt03rw05->id,
+                'operator_id' => $adminLapangan->id,
+                'created_by' => $adminRtRw->id,
+                'duty_date' => now()->addDay()->toDateString(),
+                'start_time' => '08:00:00',
+                'end_time' => '12:00:00',
+                'notes' => 'Piket pemantauan timer dan hasil pengomposan.',
+            ]);
+        }
 
         // 15. SEED SAMPLE MAINTENANCE REPORT
-        MaintenanceReport::create([
-            'ticket_number' => 'TKT-202611-0001',
-            'device_id' => $device1->id,
-            'reporter_id' => $adminLapangan->id,
-            'category' => 'sensor_fault',
-            'description' => 'Sensor suhu DHT22 sempat menunjukkan fluktuasi saat cuaca hujan lebat, butuh kalibrasi kabel konektor.',
-            'priority' => 'medium',
-            'status' => 'open',
-        ]);
+        MaintenanceReport::firstOrCreate(
+            ['ticket_number' => 'TKT-202611-0001'],
+            [
+                'device_id' => $device1->id,
+                'reporter_id' => $adminLapangan->id,
+                'category' => 'sensor_fault',
+                'description' => 'Sensor suhu DHT22 sempat menunjukkan fluktuasi saat cuaca hujan lebat, butuh kalibrasi kabel konektor.',
+                'priority' => 'medium',
+                'status' => 'open',
+            ]
+        );
 
         // 16. SEED INITIAL PUBLIC STORIES / ARTICLES
         $initialArticles = [
@@ -562,5 +559,29 @@ class DatabaseSeeder extends Seeder
                 ]
             );
         }
+    }
+
+    /**
+     * Create a device and its default configuration if neither serial_number nor device_code exists.
+     */
+    private function seedDeviceWithConfig(array $attributes, int $updatedBy): Device
+    {
+        $device = Device::where('serial_number', $attributes['serial_number'])
+            ->orWhere('device_code', $attributes['device_code'])
+            ->first() ?? Device::create($attributes);
+
+        DeviceConfiguration::firstOrCreate(
+            ['device_id' => $device->id],
+            [
+                'min_temp_limit' => 20.00,
+                'max_temp_limit' => 65.00,
+                'critical_temp_cutoff' => 70.00,
+                'default_timer_minutes' => 240,
+                'auto_shutdown_enabled' => true,
+                'updated_by' => $updatedBy,
+            ]
+        );
+
+        return $device;
     }
 }
