@@ -123,7 +123,3 @@ volumes:
       device: ":/var/nfs/storage/docker-volumes/apps/smart-green-composter/storage"
   sgc_mysql:
     driver: local
-    driver_opts:
-      type: nfs
-      o: "addr=storage.lan,rw,nfsvers=4,async,nolock"
-      device: ":/var/nfs/storage/docker-volumes/apps/smart-green-composter/mysql"

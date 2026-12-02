@@ -6,19 +6,21 @@ Arsitektur production menggunakan stack Docker Swarm mandiri (`sgc`) dengan **al
 
 ---
 
-## 1. Persiapan Shared Storage NFS (`storage.lan`)
+## 1. Persiapan Penyimpanan (Local Volume untuk MySQL & NFS untuk Storage/Backup)
 
-Buat direktori volume di NFS server `storage.lan` sebelum deploy pertama kali, dan pastikan permission sesuai user container:
+> [!IMPORTANT]
+> **Jangan menyimpan live data directory MySQL (`/var/lib/mysql`) di NFS** (terlebih dengan `async,nolock`) karena berisiko menyebabkan korupsi tabel InnoDB, masalah *file locking*, dan latensi random I/O.
+> - **`sgc_mysql` (`/var/lib/mysql`)** menggunakan **Docker local named volume (`driver: local`)** di disk lokal `docker-manager` (otomatis dikelola Docker di `/var/lib/docker/volumes/sgc_sgc_mysql/_data`, tanpa perlu `mkdir` atau `chown` manual).
+> - **`sgc_storage` (`/var/www/html/storage/app`)** dan **arsip backup database** menggunakan NFS `storage.lan`.
+
+Buat direktori untuk storage aplikasi dan folder backup di NFS server `storage.lan` sebelum deploy pertama kali:
 
 ```bash
 mkdir -p /var/nfs/storage/docker-volumes/apps/smart-green-composter/storage
-mkdir -p /var/nfs/storage/docker-volumes/apps/smart-green-composter/mysql
+mkdir -p /var/nfs/storage/docker-volumes/apps/smart-green-composter/backups
 
 # Container app berjalan sebagai www-data Alpine (UID 82, GID 82)
 chown -R 82:82 /var/nfs/storage/docker-volumes/apps/smart-green-composter/storage
-
-# Container mysql:8.4 resmi berjalan sebagai mysql (UID 999, GID 999)
-chown -R 999:999 /var/nfs/storage/docker-volumes/apps/smart-green-composter/mysql
 ```
 
 ---
@@ -122,3 +124,38 @@ curl -i https://smart-green.smkn4bogor.sch.id/up
 set -a && source .env && set +a
 docker stack deploy -c deploy/docker-stack.yml sgc
 ```
+
+---
+
+## 7. Backup Database ke NFS (`storage.lan`)
+
+NFS sangat cocok untuk menyimpan file hasil backup `mysqldump` secara berkala. Pastikan NFS `storage.lan:/var/nfs/storage/docker-volumes/apps/smart-green-composter/backups` ter-mount di `docker-manager` (misalnya di `/mnt/sgc-backups`), lalu jalankan backup manual atau via cron:
+
+```bash
+MYSQL_CID=$(docker ps --filter "name=sgc_mysql" --filter "status=running" -q | head -n 1)
+docker exec "$MYSQL_CID" sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysqldump -u root --single-transaction --routines --triggers "$MYSQL_DATABASE"' \
+  | gzip > "/mnt/sgc-backups/sgc_$(date +%F_%H%M%S).sql.gz"
+```
+
+Contoh cron harian di `docker-manager` (retensi 14 hari):
+
+```cron
+0 2 * * * MYSQL_CID=$(docker ps --filter "name=sgc_mysql" --filter "status=running" -q | head -n 1) && [ -n "$MYSQL_CID" ] && docker exec "$MYSQL_CID" sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysqldump -u root --single-transaction --routines --triggers "$MYSQL_DATABASE"' | gzip > /mnt/sgc-backups/sgc_$(date +\%F).sql.gz && find /mnt/sgc-backups -name "sgc_*.sql.gz" -mtime +14 -delete
+```
+
+---
+
+## 8. Migrasi jika Stack `sgc` Pernah Ter-deploy dengan Volume NFS Lama
+
+Jika sebelumnya `sgc_mysql` sempat terbuat menggunakan driver NFS, Docker Swarm tidak akan menimpa volume yang sudah ada. Lakukan langkah berikut di `docker-manager`:
+
+1. Backup database terlebih dahulu dengan perintah `mysqldump` di atas (jika sudah ada data penting).
+2. Hapus stack sementara, hapus volume lama, lalu deploy ulang:
+   ```bash
+   docker stack rm sgc
+   # Tunggu hingga semua container sgc berhenti (docker ps -a | grep sgc)
+   docker volume rm sgc_sgc_mysql
+   set -a && source .env && set +a
+   docker stack deploy -c deploy/docker-stack.yml sgc
+   ```
+3. Restore hasil dump (jika ada) atau jalankan `php artisan migrate --force --seed`.
