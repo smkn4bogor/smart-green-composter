@@ -1,0 +1,81 @@
+# ==============================================================
+# Local Development Environment — Smart Green Composter
+# Kompatibel dengan Docker Desktop (Windows / macOS / Linux)
+# Gunakan .\docker-dev.bat start | up | db | stop | test | clean
+# ==============================================================
+
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: sgc_mysql_dev
+    restart: unless-stopped
+    command:
+      - --innodb-buffer-pool-size=64M
+      - --performance-schema=OFF
+      - --max-connections=50
+    environment:
+      MYSQL_DATABASE: ${DB_DATABASE:-green-composter}
+      MYSQL_USER: ${DOCKER_DB_USER:-sgc_user}
+      MYSQL_PASSWORD: ${DOCKER_DB_PASSWORD:-sgc_local_secret}
+      MYSQL_ROOT_PASSWORD: ${DOCKER_DB_ROOT_PASSWORD:-sgc_root_secret}
+      TZ: ${APP_TIMEZONE:-Asia/Jakarta}
+    ports:
+      - "127.0.0.1:${DB_PORT_EXPOSE:-3307}:3306"
+    volumes:
+      - sgc_mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$${MYSQL_ROOT_PASSWORD}\" mysqladmin ping -h 127.0.0.1 -u root --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+      start_period: 15s
+    networks:
+      - sgc_local_net
+
+  app:
+    image: smart-green-composter:local
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: runtime
+    container_name: sgc_app_dev
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    env_file:
+      - .env
+    environment:
+      APP_URL: ${APP_URL:-http://localhost:8085}
+      DB_CONNECTION: mysql
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_DATABASE: ${DB_DATABASE:-green-composter}
+      DB_USERNAME: ${DOCKER_DB_USER:-sgc_user}
+      DB_PASSWORD: ${DOCKER_DB_PASSWORD:-sgc_local_secret}
+      TZ: ${APP_TIMEZONE:-Asia/Jakarta}
+    ports:
+      - "127.0.0.1:${APP_PORT_EXPOSE:-8085}:8080"
+    volumes:
+      - sgc_storage:/var/www/html/storage/app
+    depends_on:
+      mysql:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/up || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    networks:
+      - sgc_local_net
+
+volumes:
+  sgc_mysql_data:
+    name: sgc_mysql_data
+  sgc_storage:
+    name: sgc_storage
+
+networks:
+  sgc_local_net:
+    name: sgc_local_net
+    driver: bridge

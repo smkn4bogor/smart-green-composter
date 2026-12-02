@@ -1,0 +1,265 @@
+name: CI/CD Pipeline - Smart Green Composter (SMKN 4 Bogor)
+
+on:
+  push:
+    branches:
+      - master
+      - main
+    tags:
+      - 'v*.*.*'
+      - 'v*'
+  pull_request:
+    branches:
+      - master
+      - main
+  workflow_dispatch:
+
+env:
+  REGISTRY_HOST: "192.168.245.254:5000"
+  APP_NAME: "smkn4bogor/smart-green-composter"
+  SWARM_SERVICE_NAME: "sgc_app"
+  STACK_NAME: "sgc"
+  ACTIONS_RUNNER_FORCE_ACTIONS_NODE_VERSION: "node24"
+
+jobs:
+  # ===========================================================================
+  # JOB 1: CONTINUOUS INTEGRATION (PHPUNIT, ASSET BUILD & DEPENDENCY AUDIT)
+  # ===========================================================================
+  test-and-lint:
+    name: 🧪 1. Tests, Build & Dependency Security Audit
+    runs-on: [self-hosted, linux, x64]
+    steps:
+      - name: Checkout Source Code
+        uses: actions/checkout@v4
+
+      - name: 📦 Build Test Image & Compile Vite Assets
+        run: |
+          docker build --target test -t smart-green-composter:ci-test .
+
+      - name: 🧪 Run Laravel Feature & Unit Tests
+        run: |
+          docker run --rm \
+            -e APP_KEY="base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=" \
+            smart-green-composter:ci-test php artisan test
+
+      - name: 🛡️ Security Audit PHP & Node Dependencies
+        id: dep_audit
+        run: |
+          echo "🔒 Memeriksa kerentanan paket Composer (composer audit)..."
+          docker run --rm smart-green-composter:ci-test composer audit --locked
+          echo "🔒 Memeriksa kerentanan paket produksi NPM (npm audit)..."
+          docker run --rm -v "$PWD:/app" -w /app node:22-alpine npm audit --omit=dev --audit-level=high
+
+      - name: 📝 Log Vulnerability Audit Failure ke Grafana Loki
+        if: failure() && steps.dep_audit.outcome == 'failure'
+        run: |
+          TIMESTAMP=$(date +%s%N)
+          curl -s -X POST "http://192.168.245.254:3100/loki/api/v1/push" \
+            -H "Content-Type: application/json" \
+            -d '{
+              "streams": [
+                {
+                  "stream": {
+                    "job": "github-cicd",
+                    "repository": "${{ github.repository }}",
+                    "actor": "${{ github.actor }}",
+                    "branch": "${{ github.ref_name }}",
+                    "status": "dependency_vulnerability",
+                    "severity": "high"
+                  },
+                  "values": [
+                    [ "'"$TIMESTAMP"'", "🚨 DEPENDENCY AUDIT DITOLAK pada ${{ github.repository }} oleh ${{ github.actor }}! Update paket rentan terlebih dahulu. Run: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}" ]
+                  ]
+                }
+              ]
+            }' || true
+
+      - name: 📝 Log Testing Failure ke Grafana Loki
+        if: failure() && steps.dep_audit.outcome != 'failure'
+        run: |
+          TIMESTAMP=$(date +%s%N)
+          curl -s -X POST "http://192.168.245.254:3100/loki/api/v1/push" \
+            -H "Content-Type: application/json" \
+            -d '{
+              "streams": [
+                {
+                  "stream": {
+                    "job": "github-cicd",
+                    "repository": "${{ github.repository }}",
+                    "actor": "${{ github.actor }}",
+                    "branch": "${{ github.ref_name }}",
+                    "status": "failed",
+                    "severity": "critical"
+                  },
+                  "values": [
+                    [ "'"$TIMESTAMP"'", "Smart Green Composter CI Testing FAILED on ${{ github.repository }} by ${{ github.actor }} - Run: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}" ]
+                  ]
+                }
+              ]
+            }' || true
+
+  # ===========================================================================
+  # JOB 2: CONTINUOUS DEPLOYMENT (TAG RELEASE / MANUAL DISPATCH)
+  # ===========================================================================
+  build-and-deploy:
+    name: 🚀 2. Build, Security Scan & Deploy
+    needs: test-and-lint
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    runs-on: [self-hosted, linux, x64]
+    steps:
+      - name: Checkout Source Code
+        uses: actions/checkout@v4
+
+      - name: Generate Version Tag
+        run: |
+          if [[ "${{ github.ref }}" == refs/tags/* ]]; then
+            VERSION_TAG="${{ github.ref_name }}"
+          else
+            VERSION_TAG="v1.0.0-$(git rev-parse --short HEAD)"
+          fi
+          echo "APP_VERSION=$VERSION_TAG" >> $GITHUB_ENV
+          echo "IMAGE_TAG=${{ env.REGISTRY_HOST }}/${{ env.APP_NAME }}:$VERSION_TAG" >> $GITHUB_ENV
+
+      - name: 📦 Build Production Docker Image (Multi-Stage)
+        run: |
+          echo "🚀 Memulai proses Build Image: ${{ env.IMAGE_TAG }} dan :latest..."
+          docker build \
+            --target runtime \
+            --tag ${{ env.IMAGE_TAG }} \
+            --tag ${{ env.REGISTRY_HOST }}/${{ env.APP_NAME }}:latest \
+            --file ./Dockerfile .
+
+      # -----------------------------------------------------------------------
+      # 🛡️ SECURITY SCAN: PINDAI CELAH KEAMANAN DOCKER CONTAINER IMAGE (TRIVY)
+      # -----------------------------------------------------------------------
+      - name: 🛡️ Scan Docker Image Vulnerabilities (Aqua Trivy Container)
+        id: trivy_scan
+        run: |
+          echo "🛡️ Memindai image ${{ env.IMAGE_TAG }} menggunakan Trivy Container..."
+          touch .trivyignore
+          TRIVY_CACHE_DIR="${HOME}/.cache/trivy"
+          mkdir -p "${TRIVY_CACHE_DIR}/tmp"
+          docker run --rm \
+            -v "${TRIVY_CACHE_DIR}:/root/.cache/" \
+            aquasec/trivy:latest clean --scan-cache || true
+          docker run --rm \
+            -e TMPDIR=/root/.cache/tmp \
+            -v /var/run/docker.sock:/var/run/docker.sock \
+            -v "${TRIVY_CACHE_DIR}:/root/.cache/" \
+            -v "$PWD/.trivyignore:/.trivyignore:ro" \
+            aquasec/trivy:latest image \
+            --timeout 15m \
+            --format table \
+            --exit-code 1 \
+            --ignore-unfixed \
+            --skip-version-check \
+            --ignorefile /.trivyignore \
+            --severity CRITICAL,HIGH \
+            --scanners vuln \
+            ${{ env.IMAGE_TAG }}
+
+      - name: 🚚 Push to Local Private Registry
+        run: |
+          echo "📦 Mengirim Image ke Private Registry LAN (${{ env.IMAGE_TAG }} dan :latest)..."
+          docker push ${{ env.IMAGE_TAG }}
+          docker push ${{ env.REGISTRY_HOST }}/${{ env.APP_NAME }}:latest
+
+      - name: 🐝 Deploy / Rolling Update Swarm Service (Zero-Downtime)
+        timeout-minutes: 5
+        run: |
+          echo "🔄 Memeriksa service ${{ env.SWARM_SERVICE_NAME }} pada Docker Swarm..."
+          if docker --context swarm-prod service inspect "${{ env.SWARM_SERVICE_NAME }}" >/dev/null 2>&1; then
+            echo "🔄 Melakukan rolling update service ${{ env.SWARM_SERVICE_NAME }} ke image ${{ env.IMAGE_TAG }}..."
+            docker --context swarm-prod service update \
+              --image "${{ env.IMAGE_TAG }}" \
+              --force \
+              --with-registry-auth \
+              "${{ env.SWARM_SERVICE_NAME }}"
+          elif [ -f .env ]; then
+            echo "🚀 Service ${{ env.SWARM_SERVICE_NAME }} belum ada di Swarm. Menjalankan stack deploy '${{ env.STACK_NAME }}'..."
+            set -a && source .env && set +a
+            REGISTRY_HOST="${{ env.REGISTRY_HOST }}" IMAGE_TAG="${{ env.APP_VERSION }}" \
+              docker --context swarm-prod stack deploy \
+              --with-registry-auth \
+              -c deploy/docker-stack.yml \
+              "${{ env.STACK_NAME }}"
+          else
+            echo "⚠️ Service '${{ env.SWARM_SERVICE_NAME }}' belum tersedia di swarm-prod dan file .env tidak ditemukan di runner. Inisialisasi stack awal terlebih dahulu sesuai deploy/README.md."
+            exit 1
+          fi
+
+      # -----------------------------------------------------------------------
+      # 🗄️ AUTOMATED DATABASE MIGRATION
+      # -----------------------------------------------------------------------
+      - name: 🗄️ Automated Database Migration
+        timeout-minutes: 3
+        run: |
+          echo "⏳ Menunggu kestabilan container service..."
+          sleep 10
+          CONTAINER_ID=$(docker --context swarm-prod ps --filter "name=${{ env.SWARM_SERVICE_NAME }}" --filter "status=running" -q | head -n 1)
+          if [ -n "$CONTAINER_ID" ]; then
+            echo "🚀 Menjalankan migrasi database Laravel pada container: $CONTAINER_ID..."
+            docker --context swarm-prod exec "$CONTAINER_ID" php artisan migrate --force
+            echo "✅ Migrasi database berhasil diselesaikan!"
+          else
+            echo "⚠️ Gagal menemukan container aktif '${{ env.SWARM_SERVICE_NAME }}' di swarm-prod!"
+            exit 1
+          fi
+
+      # -----------------------------------------------------------------------
+      # 📝 GRAFANA LOKI OBSERVABILITY & ALERTS
+      # -----------------------------------------------------------------------
+      - name: 📝 Log Security Failure ke Grafana Loki
+        if: failure() && steps.trivy_scan.outcome == 'failure'
+        run: |
+          TIMESTAMP=$(date +%s%N)
+          curl -s -X POST "http://192.168.245.254:3100/loki/api/v1/push" \
+            -H "Content-Type: application/json" \
+            -d '{
+              "streams": [
+                {
+                  "stream": {
+                    "job": "github-cicd",
+                    "repository": "${{ github.repository }}",
+                    "actor": "${{ github.actor }}",
+                    "branch": "${{ github.ref_name }}",
+                    "status": "security_vulnerability",
+                    "severity": "critical"
+                  },
+                  "values": [
+                    [ "'"$TIMESTAMP"'", "🚨 TRIVY SECURITY ALERT: Found CRITICAL/HIGH vulnerabilities on ${{ env.IMAGE_TAG }}! Deploy dibatalkan. Cek detail: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}" ]
+                  ]
+                }
+              ]
+            }' || true
+
+      - name: 📝 Log Deploy Failure ke Grafana Loki
+        if: failure() && steps.trivy_scan.outcome != 'failure'
+        run: |
+          TIMESTAMP=$(date +%s%N)
+          curl -s -X POST "http://192.168.245.254:3100/loki/api/v1/push" \
+            -H "Content-Type: application/json" \
+            -d '{
+              "streams": [
+                {
+                  "stream": {
+                    "job": "github-cicd",
+                    "repository": "${{ github.repository }}",
+                    "actor": "${{ github.actor }}",
+                    "branch": "${{ github.ref_name }}",
+                    "status": "failed",
+                    "severity": "critical"
+                  },
+                  "values": [
+                    [ "'"$TIMESTAMP"'", "Deployment FAILED on ${{ github.repository }} by ${{ github.actor }} - Run: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}" ]
+                  ]
+                }
+              ]
+            }' || true
+
+      - name: Deployment Success Notification
+        if: success()
+        run: |
+          echo "✅ SMART GREEN COMPOSTER DEPLOYMENT BERHASIL!"
+          echo "Versi aktif: ${{ env.APP_VERSION }}"
+          echo "Image Registry: ${{ env.IMAGE_TAG }}"
