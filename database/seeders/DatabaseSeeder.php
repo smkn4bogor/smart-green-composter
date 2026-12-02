@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use App\Enums\DeviceHealthStatus;
 use App\Enums\DeviceStatus;
 use App\Enums\UserRole;
+use App\Models\Article;
 use App\Models\AuditLog;
 use App\Models\City;
 use App\Models\Device;
