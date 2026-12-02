@@ -65,10 +65,15 @@ class OperationSession extends Model
     }
 
     /**
-     * Compute mass reduction and percentage cleanly.
+     * Compute mass reduction and close session with an explicit status.
      */
-    public function recordFinalWeight(float $finalWeight, ?float $peakTemp = null, ?float $avgTemp = null): void
-    {
+    public function finishWithStatus(
+        float $finalWeight,
+        string $status = 'completed_normally',
+        ?string $failureReason = null,
+        ?float $peakTemp = null,
+        ?float $avgTemp = null,
+    ): void {
         $this->final_weight = $finalWeight;
         $diff = max(0, $this->initial_weight - $finalWeight);
         $this->weight_reduction_kg = round($diff, 2);
@@ -88,7 +93,26 @@ class OperationSession extends Model
 
         $this->ended_at = now();
         $this->actual_duration_minutes = (int) $this->started_at->diffInMinutes($this->ended_at);
-        $this->status = 'completed_normally';
+        $this->status = $status;
+
+        if ($failureReason !== null) {
+            $this->failure_reason = $failureReason;
+        }
+
         $this->save();
+    }
+
+    /**
+     * Compute mass reduction and percentage cleanly.
+     */
+    public function recordFinalWeight(float $finalWeight, ?float $peakTemp = null, ?float $avgTemp = null): void
+    {
+        $this->finishWithStatus(
+            finalWeight: $finalWeight,
+            status: 'completed_normally',
+            failureReason: null,
+            peakTemp: $peakTemp,
+            avgTemp: $avgTemp,
+        );
     }
 }

@@ -32,7 +32,7 @@ APP_NAME="Smart Green Composter"
 APP_ENV=production
 APP_KEY=base64:<GENERATE_KEY_BARU_ACAK>
 APP_DEBUG=false
-APP_URL=https://<domain-smart-green-composter>
+APP_URL=https://smart-green.smkn4bogor.sch.id
 
 LOG_CHANNEL=stderr
 LOG_LEVEL=warning
@@ -51,7 +51,11 @@ SESSION_SECURE_COOKIE=true
 CACHE_STORE=database
 QUEUE_CONNECTION=database
 
-IOT_DRIVER=mock
+# Mode ESP32 push/pull langsung (biarkan IOT_API_BASE_URL kosong)
+IOT_DRIVER=http
+IOT_API_BASE_URL=
+IOT_WEBHOOK_SECRET=<SECRET_ACAK_MIN_32_KARAKTER_SAMA_DENGAN_ESP32>
+
 AI_DRIVER=mock
 ```
 
@@ -59,6 +63,7 @@ AI_DRIVER=mock
 > - Selalu generate `APP_KEY` baru untuk production (jangan gunakan nilai contoh dari `.env.example`).
 > - `APP_DEBUG` harus `false` di production (stack juga memaksakan `APP_ENV=production` dan `APP_DEBUG=false`).
 > - Gunakan `SESSION_SECURE_COOKIE=true` jika diakses lewat HTTPS melalui Nginx Proxy Manager.
+> - Isi `IOT_WEBHOOK_SECRET` dengan string acak kuat (mis. `openssl rand -hex 32`) dan samakan nilainya pada variabel `deviceWebhookSecret` di firmware ESP32 agar autentikasi `HMAC-SHA256` + anti-replay aktif otomatis. Jika ingin menonaktifkan sementara saat uji coba awal, biarkan kosong di keduanya.
 
 ---
 
@@ -91,12 +96,21 @@ docker exec "$CONTAINER_ID" php artisan migrate --force --seed
 ## 5. Konfigurasi Nginx Proxy Manager (`proxy_network`)
 
 Pada Nginx Proxy Manager, buat **Proxy Host** baru:
+- **Domain Names**: `smart-green.smkn4bogor.sch.id`
 - **Scheme**: `http`
 - **Forward Hostname / IP**: `sgc_app`
 - **Forward Port**: `8080`
 - **Block Common Exploits**: `ON`
-- **SSL**: `Force SSL` + `HTTP/2 Support`
+- **SSL**: `Force SSL` + `HTTP/2 Support` (Let's Encrypt — pastikan DNS `smart-green.smkn4bogor.sch.id` mengarah ke server)
 - **Custom Location / Headers**: Tidak perlu menambahkan `X-Forwarded-*` manual karena NPM sudah mengirimkannya, dan Laravel sudah mengaktifkan `trustProxies` terbatas pada subnet privat Docker (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`).
+
+### Uji Endpoint IoT Setelah Deploy
+
+Pastikan endpoint telemetri merespons melalui HTTPS (jika `IOT_WEBHOOK_SECRET` kosong, test tanpa signature; jika diisi, sertakan header `X-Device-Timestamp` dan `X-Device-Signature`):
+
+```bash
+curl -i https://smart-green.smkn4bogor.sch.id/up
+```
 
 ---
 

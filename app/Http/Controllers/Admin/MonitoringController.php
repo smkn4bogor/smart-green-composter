@@ -247,7 +247,7 @@ class MonitoringController extends Controller
         }
 
         if ($request->input('command_type') === 'SET_TEMP_LIMIT' && (float) $request->input('max_temp', 65) > 70) {
-            return back()->with('error', 'Batas suhu atas tidak boleh melebihi 70Â°C! Silakan ubah batas suhu maksimal â‰¤ 70Â°C.');
+            return back()->with('error', 'Batas suhu atas tidak boleh melebihi 70°C! Silakan ubah batas suhu maksimal ≤ 70°C.');
         }
 
         $validated = $request->validate([
@@ -338,24 +338,15 @@ class MonitoringController extends Controller
                     ->first();
 
                 if ($runningSession) {
-                    $finalWeight  = $device->current_weight ?? $runningSession->initial_weight;
-                    $reductionKg  = max(0, $runningSession->initial_weight - $finalWeight);
-                    $reductionPct = $runningSession->initial_weight > 0
-                        ? round(($reductionKg / $runningSession->initial_weight) * 100, 2)
-                        : 0;
-                    $durationMin  = (int) now()->diffInMinutes($runningSession->started_at);
-
-                    $runningSession->update([
-                        'ended_at'                => now(),
-                        'final_weight'            => $finalWeight,
-                        'weight_reduction_kg'     => $reductionKg,
-                        'reduction_percentage'    => $reductionPct,
-                        'actual_duration_minutes' => $durationMin,
-                        'status'                  => 'completed',
-                        'notes'                   => $validated['command_type'] === 'EMERGENCY_STOP'
+                    $finalWeight = $device->current_weight ?? $runningSession->initial_weight;
+                    $isEmergency = $validated['command_type'] === 'EMERGENCY_STOP';
+                    $runningSession->finishWithStatus(
+                        finalWeight: $finalWeight,
+                        status: $isEmergency ? 'emergency_cutoff' : 'stopped_by_user',
+                        failureReason: $isEmergency
                             ? 'Dihentikan paksa via EMERGENCY_STOP.'
-                            : null,
-                    ]);
+                            : 'Dihentikan melalui perintah POWER_OFF.',
+                    );
                 }
             }
 

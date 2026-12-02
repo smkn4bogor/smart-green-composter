@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Device;
 use App\Models\DeviceCommand;
 use App\Models\OperationSession;
+use App\Models\User;
 use App\Services\IoT\IoTService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -14,13 +15,60 @@ use Illuminate\Validation\ValidationException;
 
 class DeviceTelemetryController extends Controller
 {
+    private const SIGNATURE_TTL_SECONDS = 300;
+
+    /**
+     * Authenticate device via X-Device-Key (case-sensitive constant-time check)
+     * and verify HMAC-SHA256 + anti-replay timestamp when IOT_WEBHOOK_SECRET is configured.
+     *
+     * @return array{0: ?Device, 1: ?JsonResponse}
+     */
+    private function authenticateDevice(Request $request): array
+    {
+        $apiKey = $request->header('X-Device-Key') ?? $request->input('api_key');
+
+        if (! is_string($apiKey) || $apiKey === '') {
+            return [null, response()->json(['error' => 'API Key wajib disertakan pada header X-Device-Key.'], 401)];
+        }
+
+        $device = Device::where('api_key', $apiKey)->with('configuration')->first();
+        if (! $device || ! hash_equals((string) $device->api_key, $apiKey)) {
+            return [null, response()->json(['error' => 'Perangkat tidak terdaftar.'], 403)];
+        }
+
+        $webhookSecret = (string) config('services.iot.webhook_secret', '');
+        if ($webhookSecret !== '') {
+            $timestamp = $request->header('X-Device-Timestamp');
+            $signature = $request->header('X-Device-Signature');
+
+            if (! is_string($timestamp) || ! ctype_digit($timestamp)) {
+                return [null, response()->json(['error' => 'Header X-Device-Timestamp wajib berupa Unix timestamp yang valid.'], 401)];
+            }
+
+            if (abs(now()->timestamp - (int) $timestamp) > self::SIGNATURE_TTL_SECONDS) {
+                return [null, response()->json(['error' => 'Timestamp permintaan sudah kedaluwarsa.'], 401)];
+            }
+
+            if (! is_string($signature) || $signature === '') {
+                return [null, response()->json(['error' => 'Header X-Device-Signature wajib disertakan.'], 401)];
+            }
+
+            $expectedSignature = hash_hmac('sha256', "{$timestamp}.{$request->getContent()}", $webhookSecret);
+            if (! hash_equals($expectedSignature, strtolower($signature))) {
+                return [null, response()->json(['error' => 'Signature perangkat tidak valid.'], 401)];
+            }
+        }
+
+        return [$device, null];
+    }
+
     /**
      * Ingest telemetry from ESP32.
      *
-     * Authentication: header X-Device-Key or body field api_key.
+     * Authentication: header X-Device-Key (plus X-Device-Timestamp & X-Device-Signature when IOT_WEBHOOK_SECRET is set).
      *
      * Flow:
-     *  1. Authenticate device via API key.
+     *  1. Authenticate device via API key (+ optional HMAC signature).
      *  2. Validate incoming telemetry payload.
      *  3. Detect first-online / reconnect → auto-queue SET_TEMP_LIMIT + SET_TIMER.
      *  4. Process telemetry via IoTService (saves sensor_readings, updates device).
@@ -29,15 +77,9 @@ class DeviceTelemetryController extends Controller
     public function ingest(Request $request, IoTService $iotService): JsonResponse
     {
         // --- 1. AUTHENTICATE ---
-        $apiKey = $request->header('X-Device-Key') ?? $request->input('api_key');
-
-        if (! $apiKey) {
-            return response()->json(['error' => 'API Key wajib disertakan pada header X-Device-Key.'], 401);
-        }
-
-        $device = Device::where('api_key', $apiKey)->with('configuration')->first();
-        if (! $device) {
-            return response()->json(['error' => 'Perangkat tidak terdaftar.'], 403);
+        [$device, $authError] = $this->authenticateDevice($request);
+        if ($authError) {
+            return $authError;
         }
 
         // --- 2. VALIDATE PAYLOAD ---
@@ -141,26 +183,36 @@ class DeviceTelemetryController extends Controller
      */
     public function acknowledgeCommand(Request $request): JsonResponse
     {
-        $apiKey = $request->header('X-Device-Key') ?? $request->input('api_key');
-        $device = Device::where('api_key', $apiKey)->with('configuration')->first();
-
-        if (! $device) {
-            return response()->json(['error' => 'Perangkat tidak terdaftar.'], 403);
+        [$device, $authError] = $this->authenticateDevice($request);
+        if ($authError) {
+            return $authError;
         }
 
-        $cmdId   = $request->input('command_id');
-        $command = DeviceCommand::where('device_id', $device->id)->find($cmdId);
+        try {
+            $validated = $request->validate([
+                'command_id' => ['required', 'integer', 'min:1'],
+                'status'     => ['required', 'string', 'in:executed,failed'],
+                'details'    => ['nullable', 'string', 'max:500'],
+            ]);
+        } catch (ValidationException $e) {
+            return response()->json([
+                'error'   => 'Data acknowledgment tidak valid.',
+                'details' => $e->errors(),
+            ], 422);
+        }
+
+        $command = DeviceCommand::where('device_id', $device->id)->find($validated['command_id']);
 
         if (! $command) {
             return response()->json(['error' => 'Perintah tidak ditemukan.'], 404);
         }
 
-        $status = $request->input('status', 'executed') === 'executed' ? 'executed' : 'failed';
+        $status = $validated['status'];
 
         $command->update([
             'status'           => $status,
             'acknowledged_at'  => now(),
-            'response_payload' => json_encode($request->all()),
+            'response_payload' => json_encode($request->only(['command_id', 'status', 'details'])),
         ]);
 
         if ($status === 'executed') {
@@ -170,41 +222,39 @@ class DeviceTelemetryController extends Controller
                     ->exists();
                 if (! $hasRunning) {
                     $timerMin = $command->parameters['timer_minutes'] ?? 240;
-                    OperationSession::create([
-                        'session_uuid'            => Str::uuid(),
-                        'device_id'               => $device->id,
-                        'operator_id'             => $command->issued_by,
-                        'initial_weight'          => $device->current_weight ?? 0,
-                        'target_duration_minutes' => $timerMin,
-                        'started_at'              => now(),
-                        'status'                  => 'running',
-                    ]);
+                    $operatorId = $command->issued_by
+                        ?? User::where('neighborhood_id', $device->neighborhood_id)->value('id')
+                        ?? $device->configuration?->updated_by
+                        ?? User::value('id');
+
+                    if ($operatorId) {
+                        OperationSession::create([
+                            'session_uuid'            => Str::uuid(),
+                            'device_id'               => $device->id,
+                            'operator_id'             => $operatorId,
+                            'initial_weight'          => $device->current_weight ?? 0,
+                            'target_duration_minutes' => $timerMin,
+                            'started_at'              => now(),
+                            'status'                  => 'running',
+                        ]);
+                    }
                 }
-            } elseif (in_array($command->command_type, ['POWER_OFF', 'EMERGENCY_STOP'])) {
+            } elseif (in_array($command->command_type, ['POWER_OFF', 'EMERGENCY_STOP'], true)) {
                 $runningSession = OperationSession::where('device_id', $device->id)
                     ->where('status', 'running')
                     ->latest('started_at')
                     ->first();
 
                 if ($runningSession) {
-                    $finalWeight  = $device->current_weight ?? $runningSession->initial_weight;
-                    $reductionKg  = max(0, $runningSession->initial_weight - $finalWeight);
-                    $reductionPct = $runningSession->initial_weight > 0
-                        ? round(($reductionKg / $runningSession->initial_weight) * 100, 2)
-                        : 0;
-                    $durationMin  = (int) now()->diffInMinutes($runningSession->started_at);
-
-                    $runningSession->update([
-                        'ended_at'                => now(),
-                        'final_weight'            => $finalWeight,
-                        'weight_reduction_kg'     => $reductionKg,
-                        'reduction_percentage'    => $reductionPct,
-                        'actual_duration_minutes' => $durationMin,
-                        'status'                  => 'completed',
-                        'notes'                   => $command->command_type === 'EMERGENCY_STOP'
+                    $finalWeight = $device->current_weight ?? $runningSession->initial_weight;
+                    $isEmergency = $command->command_type === 'EMERGENCY_STOP';
+                    $runningSession->finishWithStatus(
+                        finalWeight: $finalWeight,
+                        status: $isEmergency ? 'emergency_cutoff' : 'stopped_by_user',
+                        failureReason: $isEmergency
                             ? 'Dihentikan paksa via EMERGENCY_STOP.'
-                            : null,
-                    ]);
+                            : 'Dihentikan melalui perintah POWER_OFF.',
+                    );
                 }
             } elseif ($command->command_type === 'SET_TEMP_LIMIT' && $device->configuration) {
                 $device->configuration->update([

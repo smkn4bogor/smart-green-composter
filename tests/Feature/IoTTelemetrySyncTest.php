@@ -206,4 +206,150 @@ class IoTTelemetrySyncTest extends TestCase
         $this->assertEquals(62.0, (float) $device->configuration->max_temp_limit);
         $this->assertEquals(180, (int) $device->configuration->default_timer_minutes);
     }
+
+    public function test_esp32_weight_unit_grams_converts_small_weights_accurately(): void
+    {
+        config(['services.iot.driver' => 'http', 'services.iot.base_url' => '', 'services.iot.webhook_secret' => '']);
+        [, $device] = $this->createDeviceWithAdmin();
+
+        $response = $this->withHeaders(['X-Device-Key' => 'k5A9jdPJ3POHWKtkO6fNTxAgYoPQpUk7'])
+            ->postJson('/api/v1/devices/telemetry', [
+                'temperature' => 32.5,
+                'weight' => 80,
+                'weight_unit' => 'g',
+                'motor_state' => false,
+                'heater_state' => false,
+                'timer_remaining_sec' => 0,
+            ]);
+
+        $response->assertOk();
+        $device->refresh();
+        $this->assertEquals(0.08, (float) $device->current_weight);
+    }
+
+    public function test_esp32_command_ack_power_on_and_emergency_stop_uses_valid_session_status_and_redacts_api_key(): void
+    {
+        config(['services.iot.driver' => 'http', 'services.iot.base_url' => '', 'services.iot.webhook_secret' => '']);
+        [, $device] = $this->createDeviceWithAdmin();
+        $device->update(['current_weight' => 10.5]);
+
+        $powerOnCmd = DeviceCommand::create([
+            'device_id' => $device->id,
+            'command_type' => 'POWER_ON',
+            'parameters' => ['timer_minutes' => 90],
+            'issued_by' => null,
+            'status' => 'sent',
+        ]);
+
+        $this->withHeaders(['X-Device-Key' => 'k5A9jdPJ3POHWKtkO6fNTxAgYoPQpUk7'])
+            ->postJson('/api/v1/devices/commands/ack', [
+                'command_id' => $powerOnCmd->id,
+                'status' => 'executed',
+                'details' => 'Komposter berhasil dimulai (POWER_ON)',
+                'api_key' => 'k5A9jdPJ3POHWKtkO6fNTxAgYoPQpUk7',
+            ])->assertOk();
+
+        $powerOnCmd->refresh();
+        $this->assertStringNotContainsString('k5A9jdPJ3POHWKtkO6fNTxAgYoPQpUk7', (string) $powerOnCmd->response_payload);
+
+        $session = OperationSession::where('device_id', $device->id)->where('status', 'running')->first();
+        $this->assertNotNull($session);
+
+        $device->update(['current_weight' => 4.2]);
+
+        $stopCmd = DeviceCommand::create([
+            'device_id' => $device->id,
+            'command_type' => 'EMERGENCY_STOP',
+            'parameters' => [],
+            'issued_by' => null,
+            'status' => 'sent',
+        ]);
+
+        $this->withHeaders(['X-Device-Key' => 'k5A9jdPJ3POHWKtkO6fNTxAgYoPQpUk7'])
+            ->postJson('/api/v1/devices/commands/ack', [
+                'command_id' => $stopCmd->id,
+                'status' => 'executed',
+                'details' => 'Emergency stop dieksekusi',
+            ])->assertOk();
+
+        $session->refresh();
+        $this->assertEquals('emergency_cutoff', $session->status);
+        $this->assertEquals('Dihentikan paksa via EMERGENCY_STOP.', $session->failure_reason);
+        $this->assertEquals(4.2, (float) $session->final_weight);
+    }
+
+    public function test_esp32_hmac_signature_verification_blocks_invalid_or_expired_requests(): void
+    {
+        $secret = 'super-secret-demo-webhook-key';
+        config([
+            'services.iot.driver' => 'http',
+            'services.iot.base_url' => '',
+            'services.iot.webhook_secret' => $secret,
+        ]);
+        [, $device] = $this->createDeviceWithAdmin();
+
+        $payload = json_encode([
+            'temperature' => 40.0,
+            'weight' => 1500,
+            'weight_unit' => 'g',
+            'motor_state' => false,
+            'heater_state' => false,
+            'timer_remaining_sec' => 0,
+        ]);
+
+        // 1. Invalid signature rejected
+        $nowTs = (string) now()->timestamp;
+        $this->call(
+            'POST',
+            '/api/v1/devices/telemetry',
+            [],
+            [],
+            [],
+            [
+                'HTTP_X-Device-Key' => $device->api_key,
+                'HTTP_X-Device-Timestamp' => $nowTs,
+                'HTTP_X-Device-Signature' => str_repeat('0', 64),
+                'CONTENT_TYPE' => 'application/json',
+                'HTTP_ACCEPT' => 'application/json',
+            ],
+            $payload
+        )->assertStatus(401);
+
+        // 2. Expired timestamp (> 5 min) rejected even with matching HMAC
+        $expiredTs = (string) (now()->timestamp - 600);
+        $expiredSig = hash_hmac('sha256', "{$expiredTs}.{$payload}", $secret);
+        $this->call(
+            'POST',
+            '/api/v1/devices/telemetry',
+            [],
+            [],
+            [],
+            [
+                'HTTP_X-Device-Key' => $device->api_key,
+                'HTTP_X-Device-Timestamp' => $expiredTs,
+                'HTTP_X-Device-Signature' => $expiredSig,
+                'CONTENT_TYPE' => 'application/json',
+                'HTTP_ACCEPT' => 'application/json',
+            ],
+            $payload
+        )->assertStatus(401);
+
+        // 3. Valid timestamp & signature accepted
+        $validSig = hash_hmac('sha256', "{$nowTs}.{$payload}", $secret);
+        $this->call(
+            'POST',
+            '/api/v1/devices/telemetry',
+            [],
+            [],
+            [],
+            [
+                'HTTP_X-Device-Key' => $device->api_key,
+                'HTTP_X-Device-Timestamp' => $nowTs,
+                'HTTP_X-Device-Signature' => $validSig,
+                'CONTENT_TYPE' => 'application/json',
+                'HTTP_ACCEPT' => 'application/json',
+            ],
+            $payload
+        )->assertOk();
+    }
 }
