@@ -56,7 +56,7 @@ class ArticleController extends Controller
             'category' => ['required', 'string', 'max:80'],
             'location_label' => ['nullable', 'string', 'max:120'],
             'excerpt' => ['nullable', 'string', 'max:500'],
-            'content' => ['required', 'string', 'min:20'],
+            'content' => ['required', 'string', 'min:10'],
             'cover_image' => ['nullable', 'image', 'max:2048'],
             'is_published' => ['nullable', 'boolean'],
         ]);
@@ -108,7 +108,7 @@ class ArticleController extends Controller
             'category' => ['required', 'string', 'max:80'],
             'location_label' => ['nullable', 'string', 'max:120'],
             'excerpt' => ['nullable', 'string', 'max:500'],
-            'content' => ['required', 'string', 'min:20'],
+            'content' => ['required', 'string', 'min:10'],
             'cover_image' => ['nullable', 'image', 'max:2048'],
             'is_published' => ['nullable', 'boolean'],
         ]);

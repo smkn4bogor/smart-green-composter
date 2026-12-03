@@ -1,5 +1,35 @@
 <x-admin-layout title="Kelola Cerita & Berita">
-    <div x-data="{ editModal: false, editItem: {} }">
+    <div x-data="{
+            editModal: false,
+            editItem: { id: null, title: '', category: '', location_label: '', excerpt: '', content: '', is_published: false },
+            openEdit(el) {
+                const data = JSON.parse(el.dataset.article);
+                this.editItem = {
+                    id: data.id,
+                    title: data.title ?? '',
+                    category: data.category ?? '',
+                    location_label: data.location_label ?? '',
+                    excerpt: data.excerpt ?? '',
+                    content: data.content ?? '',
+                    is_published: Boolean(data.is_published),
+                };
+                this.editModal = true;
+            },
+            closeEdit() {
+                this.editModal = false;
+            }
+        }"
+        @keydown.escape.window="closeEdit()">
+        @if ($errors->any())
+            <div class="mb-5 rounded-xl bg-rose-50 border border-rose-200 p-4 text-xs text-rose-800">
+                <div class="font-bold mb-1">Gagal menyimpan cerita. Periksa kembali isian berikut:</div>
+                <ul class="list-disc list-inside space-y-0.5">
+                    @foreach ($errors->all() as $error)
+                        <li>{{ $error }}</li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
         <div class="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div>
                 <h1 class="text-xl font-bold text-slate-900 tracking-tight">Kelola Cerita & Berita</h1>
@@ -80,21 +110,21 @@
             <!-- Daftar Cerita -->
             <div class="lg:col-span-2 space-y-4">
                 <!-- Filter Bar -->
-                <form method="GET" action="{{ route('admin.articles.index') }}" class="bg-white rounded-xl border border-slate-200 p-4 shadow-xs flex flex-wrap items-center gap-3">
+                <form method="GET" action="{{ route('admin.articles.index') }}" class="bg-white rounded-xl border border-slate-200 p-4 shadow-xs grid grid-cols-1 sm:grid-cols-2 lg:flex lg:flex-wrap items-center gap-3">
                     <input type="text" name="search" value="{{ request('search') }}" placeholder="Cari judul atau lokasi..."
-                        class="flex-1 min-w-[180px] px-3 py-2 text-xs rounded-lg border border-slate-200 focus:outline-none focus:border-emerald-600">
-                    <select name="category" class="px-3 py-2 text-xs rounded-lg border border-slate-200 bg-white">
+                        class="w-full sm:col-span-2 lg:flex-1 lg:min-w-[180px] px-3 py-2 text-xs rounded-lg border border-slate-200 focus:outline-none focus:border-emerald-600">
+                    <select name="category" class="w-full lg:w-auto px-3 py-2 text-xs rounded-lg border border-slate-200 bg-white">
                         <option value="">Semua Kategori</option>
                         @foreach ($categories as $cat)
                             <option value="{{ $cat }}" @selected(request('category') === $cat)>{{ $cat }}</option>
                         @endforeach
                     </select>
-                    <select name="status" class="px-3 py-2 text-xs rounded-lg border border-slate-200 bg-white">
+                    <select name="status" class="w-full lg:w-auto px-3 py-2 text-xs rounded-lg border border-slate-200 bg-white">
                         <option value="">Semua Status</option>
                         <option value="published" @selected(request('status') === 'published')>Dipublikasikan</option>
                         <option value="draft" @selected(request('status') === 'draft')>Draf</option>
                     </select>
-                    <button type="submit" class="px-4 py-2 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 transition">
+                    <button type="submit" class="w-full sm:col-span-2 lg:w-auto px-4 py-2 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 transition">
                         Filter
                     </button>
                 </form>
@@ -123,21 +153,30 @@
                                             {{ $article->is_published ? 'Terbit' : 'Draf' }}
                                         </span>
                                     </div>
-                                    <h3 class="text-sm font-bold text-slate-900 leading-snug">{{ $article->title }}</h3>
-                                    <p class="text-xs text-slate-500 mt-1 line-clamp-2">{{ $article->excerpt }}</p>
+                                    <h3 class="text-sm font-bold text-slate-900 leading-snug break-words">{{ $article->title }}</h3>
+                                    <p class="text-xs text-slate-500 mt-1 line-clamp-2 break-words">{{ $article->excerpt }}</p>
                                     <div class="text-[11px] text-slate-400 mt-1.5 font-mono-numeric">
                                         {{ ($article->published_at ?? $article->created_at)->translatedFormat('d M Y') }}
                                     </div>
                                 </div>
                             </div>
 
-                            <div class="flex items-center gap-2 shrink-0">
+                            <div class="flex flex-wrap items-center gap-2 shrink-0">
                                 <a href="{{ route('public.news.show', $article->slug) }}" target="_blank"
                                     class="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-medium text-slate-600 hover:bg-slate-50 transition">
                                     Lihat
                                 </a>
                                 <button type="button"
-                                    @click='editItem = @json($article); editModal = true'
+                                    data-article="{{ json_encode([
+                                        'id' => $article->id,
+                                        'title' => $article->title,
+                                        'category' => $article->category,
+                                        'location_label' => $article->location_label,
+                                        'excerpt' => $article->excerpt,
+                                        'content' => $article->content,
+                                        'is_published' => (bool) $article->is_published,
+                                    ], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) }}"
+                                    @click="openEdit($el)"
                                     class="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition">
                                     Edit
                                 </button>
@@ -166,12 +205,12 @@
 
         <!-- Edit Modal -->
         <div x-show="editModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-            <div @click.away="editModal = false" class="bg-white rounded-xl border border-slate-200 max-w-lg w-full p-5 shadow-lg max-h-[90vh] overflow-y-auto">
+            <div @click.away="closeEdit()" class="bg-white rounded-xl border border-slate-200 max-w-lg w-full p-5 shadow-lg max-h-[90vh] overflow-y-auto">
                 <div class="flex items-center justify-between pb-3 mb-4 border-b border-slate-100">
                     <h3 class="text-sm font-bold text-slate-900">Edit Cerita / Berita</h3>
-                    <button type="button" @click="editModal = false" class="text-slate-400 hover:text-slate-700 text-lg leading-none">&times;</button>
+                    <button type="button" @click="closeEdit()" aria-label="Tutup modal" class="text-slate-400 hover:text-slate-700 text-lg leading-none cursor-pointer">&times;</button>
                 </div>
-                <form method="POST" :action="'{{ url('/admin/cerita') }}/' + editItem.id" enctype="multipart/form-data" class="space-y-3.5">
+                <form method="POST" :action="editItem.id ? '{{ url('/admin/cerita') }}/' + editItem.id : '#'" enctype="multipart/form-data" class="space-y-3.5">
                     @csrf
                     @method('PUT')
                     <div>
@@ -179,7 +218,7 @@
                         <input type="text" name="title" x-model="editItem.title" required
                             class="w-full px-3 py-2 text-xs rounded-lg border border-slate-200">
                     </div>
-                    <div class="grid grid-cols-2 gap-3">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
                             <label class="block text-xs font-semibold text-slate-700 mb-1">Kategori</label>
                             <select name="category" x-model="editItem.category" required class="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 bg-white">
@@ -209,12 +248,12 @@
                         <input type="file" name="cover_image" accept="image/*" class="w-full text-xs text-slate-600">
                     </div>
                     <label class="flex items-center gap-2 text-xs text-slate-700">
-                        <input type="checkbox" name="is_published" value="1" :checked="editItem.is_published" class="rounded border-slate-300 text-emerald-600">
+                        <input type="checkbox" name="is_published" value="1" x-model="editItem.is_published" class="rounded border-slate-300 text-emerald-600">
                         <span>Publikasikan</span>
                     </label>
                     <div class="flex justify-end gap-2 pt-2">
-                        <button type="button" @click="editModal = false" class="px-4 py-2 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700">Batal</button>
-                        <button type="submit" class="px-4 py-2 rounded-lg bg-[#16834A] hover:bg-[#105C38] text-white text-xs font-semibold">Simpan Perubahan</button>
+                        <button type="button" @click="closeEdit()" class="px-4 py-2 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer">Batal</button>
+                        <button type="submit" class="px-4 py-2 rounded-lg bg-[#16834A] hover:bg-[#105C38] text-white text-xs font-semibold cursor-pointer">Simpan Perubahan</button>
                     </div>
                 </form>
             </div>

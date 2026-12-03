@@ -1,12 +1,12 @@
 <x-public-layout title="Berita &amp; Informasi — Smart Green Composter">
 
     <!-- Header Section -->
-    <section class="bg-white py-14 border-b border-[#E6EBE7]">
+    <section class="bg-white py-10 sm:py-14 border-b border-[#E6EBE7]">
         <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
             <p class="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#16834A] mb-3">
                 Kabar &amp; Cerita Lapangan
             </p>
-            <h1 class="text-3xl font-extrabold text-[#17251D] tracking-tight">
+            <h1 class="text-2xl sm:text-3xl font-extrabold text-[#17251D] tracking-tight">
                 Berita &amp; Informasi Lingkungan
             </h1>
             <p class="mt-3 text-sm text-[#68756D] max-w-xl mx-auto leading-relaxed">
@@ -30,11 +30,11 @@
     </section>
 
     <!-- News Articles -->
-    <section class="py-14 bg-[#F7F9F7]">
+    <section class="py-10 sm:py-14 bg-[#F7F9F7]">
         <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
                 @forelse ($articles as $article)
-                    <article class="bg-white rounded-lg border border-[#E6EBE7] overflow-hidden hover:border-[#16834A]/50 transition flex flex-col">
+                    <article class="bg-white rounded-lg border border-[#E6EBE7] overflow-hidden hover:border-[#16834A]/50 transition flex flex-col min-w-0">
                         @if ($article->cover_url)
                             <img src="{{ $article->cover_url }}" alt="{{ $article->title }}" class="w-full h-44 object-cover border-b border-[#E6EBE7]">
                         @else
@@ -44,19 +44,19 @@
                                 </svg>
                             </div>
                         @endif
-                        <div class="p-5 flex-1 flex flex-col justify-between">
-                            <div>
-                                <div class="flex items-center gap-2 text-[11px] text-[#68756D] mb-2 font-mono-numeric">
+                        <div class="p-4 sm:p-5 flex-1 flex flex-col justify-between min-w-0">
+                            <div class="min-w-0">
+                                <div class="flex flex-wrap items-center gap-2 text-[11px] text-[#68756D] mb-2 font-mono-numeric">
                                     <span>{{ ($article->published_at ?? $article->created_at)->translatedFormat('d M Y') }}</span>
                                     <span>&bull;</span>
                                     <span class="text-[#16834A] font-semibold">{{ $article->category }}</span>
                                 </div>
-                                <h2 class="text-sm font-bold text-[#17251D] mb-2 leading-snug">
+                                <h2 class="text-sm font-bold text-[#17251D] mb-2 leading-snug break-words">
                                     <a href="{{ route('public.news.show', $article->slug) }}" class="hover:text-[#16834A] transition">
                                         {{ $article->title }}
                                     </a>
                                 </h2>
-                                <p class="text-xs text-[#68756D] leading-relaxed line-clamp-3">
+                                <p class="text-xs text-[#68756D] leading-relaxed line-clamp-3 break-words">
                                     {{ $article->excerpt }}
                                 </p>
                             </div>

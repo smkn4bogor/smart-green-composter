@@ -1,8 +1,8 @@
 <x-public-layout :title="$article->title . ' — Smart Green Composter'">
 
-    <section class="bg-white py-12 border-b border-[#E6EBE7]">
+    <section class="bg-white py-8 sm:py-12 border-b border-[#E6EBE7]">
         <div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="flex items-center gap-2 text-xs text-[#68756D] mb-6">
+            <div class="flex flex-wrap items-center gap-2 text-xs text-[#68756D] mb-4 sm:mb-6">
                 <a href="{{ route('public.home') }}" class="hover:text-[#16834A]">Beranda</a>
                 <span>/</span>
                 <a href="{{ route('public.news') }}" class="hover:text-[#16834A]">Berita &amp; Cerita</a>
@@ -13,7 +13,7 @@
             <p class="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#16834A] mb-2">
                 {{ $article->category }}
             </p>
-            <h1 class="text-2xl sm:text-4xl font-extrabold text-[#17251D] tracking-tight leading-tight">
+            <h1 class="text-2xl sm:text-4xl font-extrabold text-[#17251D] tracking-tight leading-tight break-words">
                 {{ $article->title }}
             </h1>
 
@@ -29,21 +29,21 @@
         </div>
     </section>
 
-    <section class="py-12 bg-[#F7F9F7]">
+    <section class="py-8 sm:py-12 bg-[#F7F9F7]">
         <div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
             <article class="bg-white rounded-lg border border-[#E6EBE7] overflow-hidden">
                 @if ($article->cover_url)
-                    <img src="{{ $article->cover_url }}" alt="{{ $article->title }}" class="w-full max-h-[420px] object-cover border-b border-[#E6EBE7]">
+                    <img src="{{ $article->cover_url }}" alt="{{ $article->title }}" class="w-full max-h-[260px] sm:max-h-[420px] object-cover border-b border-[#E6EBE7]">
                 @endif
 
-                <div class="p-6 sm:p-8 space-y-4 text-sm text-[#17251D] leading-relaxed">
+                <div class="p-4 sm:p-8 space-y-4 text-sm text-[#17251D] leading-relaxed break-words">
                     @if ($article->excerpt)
-                        <p class="text-base font-medium text-[#68756D] pb-4 border-b border-[#E6EBE7]">
+                        <p class="text-sm sm:text-base font-medium text-[#68756D] pb-4 border-b border-[#E6EBE7] break-words">
                             {{ $article->excerpt }}
                         </p>
                     @endif
 
-                    <div class="space-y-4">
+                    <div class="space-y-4 break-words">
                         {!! nl2br(e($article->content)) !!}
                     </div>
                 </div>

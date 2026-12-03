@@ -25,10 +25,15 @@
         }
     </style>
 </head>
-<body class="h-full flex flex-col md:flex-row text-slate-800 antialiased selection:bg-emerald-500 selection:text-white">
+<body x-data="{ mobileSidebar: false }" class="h-full flex flex-col md:flex-row text-slate-800 antialiased selection:bg-emerald-500 selection:text-white overflow-x-hidden">
+
+    <!-- MOBILE SIDEBAR BACKDROP -->
+    <div x-show="mobileSidebar" x-cloak @click="mobileSidebar = false"
+        class="fixed inset-0 z-30 bg-slate-900/50 md:hidden"></div>
 
     <!-- SIDEBAR NAVIGATION -->
-    <aside class="w-full md:w-64 bg-white border-r border-slate-200/90 flex flex-col shrink-0">
+    <aside :class="mobileSidebar ? 'translate-x-0' : '-translate-x-full md:translate-x-0'"
+        class="fixed inset-y-0 left-0 z-40 w-72 max-w-[85vw] md:static md:w-64 bg-white border-r border-slate-200/90 flex flex-col shrink-0 transition-transform duration-200 ease-out">
         <!-- Logo & Platform Info -->
         <div class="h-16 px-5 border-b border-slate-100 flex items-center justify-between">
             <a href="{{ route('public.home') }}" class="flex items-center gap-2.5">
@@ -39,9 +44,17 @@
                     <span class="text-[10px] font-semibold text-emerald-700 tracking-wider">ZERO WASTE GREEN</span>
                 </div>
             </a>
-            <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
-                v1.0
-            </span>
+            <div class="flex items-center gap-2">
+                <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    v1.0
+                </span>
+                <button type="button" @click="mobileSidebar = false" aria-label="Tutup menu"
+                    class="md:hidden p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
         </div>
 
         <!-- Role Badge & Jurisdiction Banner -->
@@ -256,12 +269,20 @@
     <!-- MAIN CONTENT AREA -->
     <div class="flex-1 flex flex-col min-w-0 overflow-y-auto">
         <!-- Top Navbar -->
-        <header class="h-16 bg-white border-b border-slate-200/90 px-6 flex items-center justify-between sticky top-0 z-20">
-            <div>
-                <h1 class="text-base font-bold text-slate-900 leading-tight">{{ $headerTitle ?? 'Portal Kendali Smart Green Composter' }}</h1>
-                <p class="text-xs text-slate-500">{{ $headerSubtitle ?? 'Monitoring telemetri sensor dan kendali mesin' }}</p>
+        <header class="h-16 bg-white border-b border-slate-200/90 px-4 sm:px-6 flex items-center justify-between gap-3 sticky top-0 z-20">
+            <div class="flex items-center gap-3 min-w-0">
+                <button type="button" @click="mobileSidebar = true" aria-label="Buka menu"
+                    class="md:hidden p-2 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 shrink-0">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
+                    </svg>
+                </button>
+                <div class="min-w-0">
+                    <h1 class="text-sm sm:text-base font-bold text-slate-900 leading-tight truncate">{{ $headerTitle ?? 'Portal Kendali Smart Green Composter' }}</h1>
+                    <p class="hidden sm:block text-xs text-slate-500 truncate">{{ $headerSubtitle ?? 'Monitoring telemetri sensor dan kendali mesin' }}</p>
+                </div>
             </div>
-            <div class="flex items-center gap-3">
+            <div class="flex items-center gap-2 sm:gap-3 shrink-0">
                 <!-- System Status Indicator -->
                 <div class="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-xs font-medium text-emerald-800">
                     <span class="w-2 h-2 rounded-full bg-emerald-600 animate-pulse"></span>
@@ -269,14 +290,14 @@
                 </div>
 
                 <!-- Clock -->
-                <div class="text-xs text-slate-500 font-mono-numeric">
+                <div class="hidden sm:block text-xs text-slate-500 font-mono-numeric">
                     {{ now()->translatedFormat('d M Y, H:i') }} WIB
                 </div>
             </div>
         </header>
 
         <!-- Flash Banners -->
-        <div class="px-6 pt-5">
+        <div class="px-4 sm:px-6 pt-4 sm:pt-5">
             @if (session('success'))
                 <div x-data="{ show: true }" x-show="show"
                     class="mb-5 rounded-xl bg-emerald-50 border border-emerald-200 p-4 text-xs font-medium text-emerald-800 flex items-center gap-3 shadow-xs">
@@ -311,7 +332,7 @@
         </div>
 
         <!-- Dynamic Body Slot -->
-        <main class="flex-1 p-6 pt-0">
+        <main class="flex-1 p-4 sm:p-6 pt-0">
             {{ $slot }}
         </main>
     </div>
